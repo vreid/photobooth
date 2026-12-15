@@ -98,6 +98,7 @@ Current refs (`assets/refs/manifest.json`):
 | `clean_v1` | `neroka_face_ref_clean_v1.jpg` | yes | face identity |
 | `body_front` | `neroka_body_ref_front_v1.jpg` | no | front full-body: proportions, torso/hips/legs (topless, plain white cotton panties) |
 | `body_side` | `neroka_body_ref_side_v1.jpg` | no | three-quarter profile full-body for silhouette/curve |
+| `body_back` | `neroka_body_ref_back_v1.jpg` | no | rear full-body for back/rear poses and glute/leg proportions |
 
 ## Random modifiers
 
