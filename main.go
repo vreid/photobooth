@@ -41,6 +41,7 @@ type options struct {
 	name             string
 	ratio            string
 	ref              string
+	effort           string
 	promptsDir       string
 	expression       string
 	randomExpression bool
@@ -117,6 +118,7 @@ func buildFlags() []cli.Flag {
 		&cli.StringFlag{Name: "name", Usage: "base filename"},
 		&cli.StringFlag{Name: "ratio", Usage: "aspect ratio override"},
 		&cli.StringFlag{Name: "ref", Usage: "comma-separated embedded ref ids"},
+		&cli.StringFlag{Name: "effort", Value: defaultEffort, Usage: "prompt model reasoning effort: low, high, max"},
 		&cli.StringFlag{Name: "prompts-dir", Usage: "directory with system/ and user/ prompt markdown (overrides embedded)"},
 		&cli.StringFlag{Name: "expression", Usage: "force an expression"},
 		&cli.BoolFlag{Name: "random-expression", Usage: "pick a random expression"},
@@ -153,6 +155,7 @@ func optionsFromCommand(cmd *cli.Command) options {
 		name:             cmd.String("name"),
 		ratio:            cmd.String("ratio"),
 		ref:              cmd.String("ref"),
+		effort:           cmd.String("effort"),
 		promptsDir:       cmd.String("prompts-dir"),
 		expression:       cmd.String("expression"),
 		randomExpression: cmd.Bool("random-expression"),
@@ -204,6 +207,10 @@ func validateOptions(opts options) error {
 		return errors.New("--expression and --random-expression are mutually exclusive")
 	}
 
+	if !validEffort(opts.effort) {
+		return fmt.Errorf("invalid --effort %q (allowed: low, high, max)", opts.effort)
+	}
+
 	return nil
 }
 
@@ -227,5 +234,6 @@ func printDryRun(w io.Writer, res result) {
 	writeLine(w, fmt.Sprintf("expression: %s\n", res.Expression))
 	writeLine(w, fmt.Sprintf("ratio:      %s\n", res.AspectRatio))
 	writeLine(w, fmt.Sprintf("image:      %s\n", res.ImageModel))
+	writeLine(w, fmt.Sprintf("effort:     %s\n", res.Effort))
 	writeLine(w, fmt.Sprintf("prompt:\n%s\n", res.Prompt))
 }

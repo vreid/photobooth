@@ -23,6 +23,7 @@ Flags:
   --name NAME            Base filename (default photobooth-<timestamp>-<slug>)
   --ratio RATIO          Aspect ratio: 1:1, 16:9, 9:16, 3:2, 2:3, 4:3, 3:4
   --ref IDS              Comma-separated embedded ref ids (default: manifest default)
+  --effort LEVEL         Prompt model reasoning effort: low, high, max (default max)
   --prompts-dir DIR      Directory with system/ and user/ markdown prompts (default: embedded)
   --expression TEXT      Force an expression instead of letting the model choose
   --random-expression    Pick a random expression from the predefined set

@@ -19,6 +19,7 @@ const (
 	promptMaxTokens   = 2000
 	promptTimeout     = 240 * time.Second
 	maxSlugLen        = 32
+	defaultEffort     = "max"
 )
 
 type result struct {
@@ -35,6 +36,7 @@ type result struct {
 	DryRun       bool     `json:"dry_run,omitempty"`
 	RequestID    string   `json:"request_id,omitempty"`
 	PromptTokens int      `json:"prompt_tokens,omitempty"`
+	Effort       string   `json:"effort,omitempty"`
 }
 
 type chatMessage struct {
@@ -43,10 +45,11 @@ type chatMessage struct {
 }
 
 type chatRequest struct {
-	Model       string        `json:"model"`
-	Messages    []chatMessage `json:"messages"`
-	Temperature float64       `json:"temperature"`
-	MaxTokens   int           `json:"max_tokens"`
+	Model           string        `json:"model"`
+	Messages        []chatMessage `json:"messages"`
+	Temperature     float64       `json:"temperature"`
+	MaxTokens       int           `json:"max_tokens"`
+	ReasoningEffort string        `json:"reasoning_effort,omitempty"`
 }
 
 type chatResponse struct {
@@ -104,7 +107,9 @@ func execute(opts options) (result, error) {
 		return result{}, err
 	}
 
-	plan, err := writePrompt(key, opts.request, expression, refsAll, prompts)
+	effort := effortOrDefault(opts.effort)
+
+	plan, err := writePrompt(key, opts.request, expression, refsAll, prompts, effort)
 	if err != nil {
 		return result{}, err
 	}
@@ -127,6 +132,7 @@ func execute(opts options) (result, error) {
 		Refs:        refNames(selected),
 		ImageModel:  imageModel,
 		PromptModel: chatModel,
+		Effort:      effort,
 		DryRun:      opts.dryRun,
 	}
 	if opts.dryRun {
@@ -276,15 +282,16 @@ func refNames(refs []Ref) []string {
 	return names
 }
 
-func writePrompt(key, request, expression string, refs []Ref, prompts promptSet) (promptPlan, error) {
+func writePrompt(key, request, expression string, refs []Ref, prompts promptSet, effort string) (promptPlan, error) {
 	req := chatRequest{
 		Model: chatModel,
 		Messages: []chatMessage{
 			{Role: "system", Content: renderSystemPrompt(prompts, refs)},
 			{Role: "user", Content: renderUserPrompt(prompts, request, expression)},
 		},
-		Temperature: promptTemperature,
-		MaxTokens:   promptMaxTokens,
+		Temperature:     promptTemperature,
+		MaxTokens:       promptMaxTokens,
+		ReasoningEffort: effort,
 	}
 
 	var resp chatResponse
@@ -338,6 +345,7 @@ func writeSidecar(opts options, base string, res *result) error {
 		"refs":         res.Refs,
 		"image_model":  res.ImageModel,
 		"prompt_model": res.PromptModel,
+		"effort":       res.Effort,
 		"image_path":   res.ImagePath,
 	}
 
@@ -352,4 +360,22 @@ func writeSidecar(opts options, base string, res *result) error {
 	}
 
 	return nil
+}
+
+func effortOrDefault(effort string) string {
+	effort = strings.TrimSpace(effort)
+	if effort == "" {
+		return defaultEffort
+	}
+
+	return effort
+}
+
+func validEffort(effort string) bool {
+	switch effort {
+	case "low", "high", "max":
+		return true
+	default:
+		return false
+	}
 }

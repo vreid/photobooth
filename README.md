@@ -42,6 +42,7 @@ not a secret store; the API key is never embedded, it is read at runtime from th
 | `--name NAME` | base filename (default `photobooth-<timestamp>-<slug>`) |
 | `--ratio RATIO` | aspect ratio override: `1:1`, `16:9`, `9:16`, `3:2`, `2:3`, `4:3`, `3:4` |
 | `--ref IDS` | comma-separated embedded ref ids (default: manifest default) |
+| `--effort LEVEL` | prompt-model reasoning effort: `low`, `high`, `max` (default `max`) |
 | `--prompts-dir DIR` | directory with `system/` and `user/` markdown prompts (default: embedded) |
 | `--expression TEXT` | force an expression instead of letting the model choose |
 | `--random-expression` | pick a random expression from the predefined set |
@@ -87,6 +88,11 @@ image into `assets/refs/`, add an entry to the manifest, and rebuild. The prompt
 the manifest entries and can pick a non-default ref when a request calls for one.
 
 Current default: `clean_v1` (`assets/refs/neroka_face_ref_clean_v1.jpg`).
+
+## Prompt model effort
+
+The Kimi prompt model supports reasoning effort `low`, `high`, or `max`. Photobooth sends
+`reasoning_effort` on the chat request, defaulting to `max`; override per run with `--effort`.
 
 ## How it works
 
