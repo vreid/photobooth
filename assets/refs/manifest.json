@@ -1,0 +1,11 @@
+{
+  "refs": [
+    {
+      "id": "clean_v1",
+      "file": "neroka_face_ref_clean_v1.jpg",
+      "description": "Default identity face reference for Neroka: clean front-facing head-and-shoulders reference, neutral expression, plain gray studio background, soft even light. Attach for any photo that should show Neroka.",
+      "default": true,
+      "tags": ["identity", "face", "default"]
+    }
+  ]
+}
