@@ -6,7 +6,6 @@ const minimalHelpText = `photobooth — Neroka's photo booth
 
 Takes your words, picks the right look, and saves one finished picture.
 Prints the saved path when done.
-Set PHOTOBOOTH_FULL_HELP=1 to see the full usage.
 `
 
 const fullUsageText = `photobooth — turn a short request into a finished Neroka photo
