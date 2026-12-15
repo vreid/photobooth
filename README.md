@@ -91,7 +91,13 @@ resulting prompt without spending API credit.
 image into `assets/refs/`, add an entry to the manifest, and rebuild. The prompt-writing model sees
 the manifest entries and can pick a non-default ref when a request calls for one.
 
-Current default: `clean_v1` (`assets/refs/neroka_face_ref_clean_v1.jpg`).
+Current refs (`assets/refs/manifest.json`):
+
+| id | file | default | purpose |
+|---|---|---|---|
+| `clean_v1` | `neroka_face_ref_clean_v1.jpg` | yes | face identity |
+| `body_front` | `neroka_body_ref_front_v1.jpg` | no | front full-body: proportions, torso/hips/legs (topless, plain white cotton panties) |
+| `body_side` | `neroka_body_ref_side_v1.jpg` | no | three-quarter profile full-body for silhouette/curve |
 
 ## Random modifiers
 

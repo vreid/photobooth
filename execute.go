@@ -294,12 +294,27 @@ func selectPlanRefs(all, current []Ref, plan promptPlan) ([]Ref, error) {
 		byID[ref.ID] = ref
 	}
 
-	out := make([]Ref, 0, len(plan.Refs))
+	out := make([]Ref, 0, len(current)+len(plan.Refs))
+	seen := map[string]bool{}
+
+	for _, ref := range current {
+		if !seen[ref.ID] {
+			seen[ref.ID] = true
+			out = append(out, ref)
+		}
+	}
+
 	for _, id := range plan.Refs {
+		if seen[id] {
+			continue
+		}
+
 		ref, ok := byID[id]
 		if !ok {
 			return nil, fmt.Errorf("prompt model chose unknown ref %q", id)
 		}
+
+		seen[id] = true
 
 		out = append(out, ref)
 	}
