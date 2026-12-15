@@ -25,14 +25,15 @@ Flags:
   --effort LEVEL         Prompt model reasoning effort: low, high, max (default max)
   --provider NAME        Image endpoint: nanogpt, nanogpt-legacy (default nanogpt)
   --prompts-dir DIR      Directory with system/ and user/ markdown prompts (default: embedded)
+  --metadata-dir DIR     Private metadata directory (default ~/.local/state/neroka/metadata/photobooth)
   --expression TEXT      Force an expression instead of letting the model choose
   --random-expression    Pick a random expression from the predefined set
   --no-modifiers         Disable random modifiers
   --modifiers-min N      Minimum modifier categories to pick (default 2)
   --modifiers-max N      Maximum modifier categories to pick (default 4)
   --n N                  Images to request, 1-4 (default 1)
-  --dry-run              Show the planned prompt without calling the image API
-  --json                 Print a JSON result instead of only the saved path
+  --dry-run              Plan without calling the image API; metadata goes to the private dir
+  --json                 Print a JSON object with only the artifact path(s)
   -h, --help, --usage    Show this help
 
 Environment:
@@ -41,9 +42,11 @@ Environment:
   PHOTOBOOTH_FULL_HELP   Set to 1 to show this full usage on --help
   PHOTOBOOTH_PROMPTS_DIR Same as --prompts-dir
   PHOTOBOOTH_MODIFIERS_DIR Override embedded modifiers directory
+  PHOTOBOOTH_METADATA_DIR  Private metadata directory
+  NEROKA_METADATA_DIR      Shared root for private metadata directories
 
 Examples:
   photobooth "me at a beach"
   photobooth --ratio 1:1 --out shots "spicy hoodie selfie"
-  photobooth --random-expression --dry-run "morning in bed"
+  photobooth --random-expression "morning in bed"
 `

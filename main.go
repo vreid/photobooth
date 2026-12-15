@@ -43,6 +43,7 @@ type options struct {
 	ref              string
 	effort           string
 	provider         string
+	metadataDir      string
 	promptsDir       string
 	expression       string
 	randomExpression bool
@@ -124,6 +125,7 @@ func buildFlags() []cli.Flag {
 		&cli.StringFlag{Name: "ref", Usage: "comma-separated embedded ref ids"},
 		&cli.StringFlag{Name: "effort", Value: defaultEffort, Usage: "prompt model reasoning effort: low, high, max"},
 		&cli.StringFlag{Name: "provider", Value: defaultProvider, Usage: "image endpoint: nanogpt, nanogpt-legacy"},
+		&cli.StringFlag{Name: "metadata-dir", Usage: "private metadata directory (default ~/.local/state/neroka/metadata/photobooth)"},
 		&cli.StringFlag{Name: "prompts-dir", Usage: "directory with system/ and user/ prompt markdown (overrides embedded)"},
 		&cli.StringFlag{Name: "expression", Usage: "force an expression"},
 		&cli.BoolFlag{Name: "random-expression", Usage: "pick a random expression"},
@@ -165,6 +167,7 @@ func optionsFromCommand(cmd *cli.Command) options {
 		ref:              cmd.String("ref"),
 		effort:           cmd.String("effort"),
 		provider:         cmd.String("provider"),
+		metadataDir:      cmd.String("metadata-dir"),
 		promptsDir:       cmd.String("prompts-dir"),
 		expression:       cmd.String("expression"),
 		randomExpression: cmd.Bool("random-expression"),
@@ -183,12 +186,25 @@ func fullHelpRequested() bool {
 	return v != "" && v != "0" && strings.ToLower(v) != "false"
 }
 
+// publicResult contains only the artifact paths safe to show to the caller.
+// Prompts, models, settings, modifiers and other metadata stay in the private
+// metadata directory.
+type publicResult struct {
+	ImagePath  string   `json:"image_path,omitempty"`
+	ImagePaths []string `json:"image_paths,omitempty"`
+	DryRun     bool     `json:"dry_run,omitempty"`
+}
+
 func emitResult(opts options, res result, stdout io.Writer) error {
 	if opts.jsonOutput {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
 
-		if err := enc.Encode(res); err != nil {
+		if err := enc.Encode(publicResult{
+			ImagePath:  res.ImagePath,
+			ImagePaths: res.ImagePaths,
+			DryRun:     res.DryRun,
+		}); err != nil {
 			return newExitError(fmt.Sprintf("encode result: %v", err), exitError)
 		}
 
@@ -201,7 +217,9 @@ func emitResult(opts options, res result, stdout io.Writer) error {
 		return nil
 	}
 
-	printDryRun(stdout, res)
+	if res.DryRun {
+		writeLine(stdout, "dry-run\n")
+	}
 
 	return nil
 }
@@ -246,14 +264,4 @@ func printUsage(w io.Writer, full bool) {
 	}
 
 	writeLine(w, minimalHelpText)
-}
-
-func printDryRun(w io.Writer, res result) {
-	writeLine(w, fmt.Sprintf("request:    %s\n", res.Request))
-	writeLine(w, fmt.Sprintf("refs:       %s\n", strings.Join(res.Refs, ", ")))
-	writeLine(w, fmt.Sprintf("expression: %s\n", res.Expression))
-	writeLine(w, fmt.Sprintf("ratio:      %s\n", res.AspectRatio))
-	writeLine(w, fmt.Sprintf("image:      %s\n", res.ImageModel))
-	writeLine(w, fmt.Sprintf("effort:     %s\n", res.Effort))
-	writeLine(w, fmt.Sprintf("prompt:\n%s\n", res.Prompt))
 }

@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -95,20 +94,46 @@ type imageResponse struct {
 	RemainingBal float64 `json:"remainingBalance"`
 }
 
-func execute(opts options) (result, error) {
+type prepared struct {
+	refsAll    []Ref
+	refs       []Ref
+	provider   string
+	key        string
+	prompts    promptSet
+	effort     string
+	expression string
+	modifiers  []modifier
+}
+
+func prepare(opts options) (prepared, error) {
 	refsAll, err := loadRefs()
 	if err != nil {
-		return result{}, err
+		return prepared{}, err
 	}
 
 	refs, err := selectRefs(refsAll, opts.ref)
 	if err != nil {
-		return result{}, err
+		return prepared{}, err
 	}
 
 	provider, err := resolveProvider(opts.provider)
 	if err != nil {
-		return result{}, err
+		return prepared{}, err
+	}
+
+	key, err := loadAPIKey(provider)
+	if err != nil {
+		return prepared{}, err
+	}
+
+	prompts, err := loadPromptSet(opts.promptsDir)
+	if err != nil {
+		return prepared{}, err
+	}
+
+	modifiers, err := resolveModifiers(opts)
+	if err != nil {
+		return prepared{}, err
 	}
 
 	expression := strings.TrimSpace(opts.expression)
@@ -116,38 +141,39 @@ func execute(opts options) (result, error) {
 		expression = pickRandomExpression()
 	}
 
-	key, err := loadAPIKey(provider)
+	return prepared{
+		refsAll: refsAll, refs: refs, provider: provider, key: key,
+		prompts: prompts, effort: effortOrDefault(opts.effort),
+		expression: expression, modifiers: modifiers,
+	}, nil
+}
+
+func execute(opts options) (result, error) {
+	prep, err := prepare(opts)
 	if err != nil {
 		return result{}, err
 	}
 
-	prompts, err := loadPromptSet(opts.promptsDir)
+	plan, err := writePrompt(prep.key, opts.request, prep.expression, prep.refsAll, prep.prompts, prep.effort, prep.modifiers)
 	if err != nil {
 		return result{}, err
 	}
 
-	effort := effortOrDefault(opts.effort)
-
-	modifiers, err := resolveModifiers(opts)
-	if err != nil {
-		return result{}, err
-	}
-
-	plan, err := writePrompt(key, opts.request, expression, refsAll, prompts, effort, modifiers)
-	if err != nil {
-		return result{}, err
-	}
-
-	res, selected, err := buildResult(opts, refsAll, refs, plan, expression, effort, provider, modifiers)
+	res, selected, err := buildResult(
+		opts, prep.refsAll, prep.refs, plan, prep.expression, prep.effort, prep.provider, prep.modifiers)
 	if err != nil {
 		return result{}, err
 	}
 
 	if opts.dryRun {
+		if err := writeDryRunMetadata(opts, &res); err != nil {
+			return result{}, err
+		}
+
 		return res, nil
 	}
 
-	if err := generateImages(opts, key, selected, res.Prompt, res.AspectRatio, &res); err != nil {
+	if err := generateImages(opts, prep.key, selected, res.Prompt, res.AspectRatio, &res); err != nil {
 		return result{}, err
 	}
 
@@ -438,6 +464,7 @@ func extForBytes(b []byte) string {
 
 func writeSidecar(opts options, base string, res *result) error {
 	meta := map[string]any{
+		"tool":         "photobooth",
 		"request":      res.Request,
 		"prompt":       res.Prompt,
 		"expression":   res.Expression,
@@ -449,19 +476,13 @@ func writeSidecar(opts options, base string, res *result) error {
 		"provider":     res.Provider,
 		"modifiers":    res.Modifiers,
 		"image_path":   res.ImagePath,
+		"image_paths":  res.ImagePaths,
+		"cost_usd":     res.CostUSD,
+		"request_id":   res.RequestID,
+		"dry_run":      res.DryRun,
 	}
 
-	b, err := json.MarshalIndent(meta, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encode sidecar: %w", err)
-	}
-
-	path := filepath.Join(opts.outDir, base+".json")
-	if err := os.WriteFile(path, b, fileMode); err != nil {
-		return fmt.Errorf("write sidecar %s: %w", path, err)
-	}
-
-	return nil
+	return writeMetadataFile(opts.metadataDir, base, meta)
 }
 
 func resolveModifiers(opts options) ([]modifier, error) {
@@ -519,4 +540,13 @@ func resolveProvider(providerOpt string) (string, error) {
 	}
 
 	return provider, nil
+}
+
+func writeDryRunMetadata(opts options, res *result) error {
+	base := opts.name
+	if base == "" {
+		base = defaultBaseName(res.Request)
+	}
+
+	return writeSidecar(opts, base, res)
 }

@@ -21,6 +21,15 @@ the Seedream prompt structure, and saves the finished image. Prints only the sav
 - A NanoGPT API key: set `NANO_GPT_API_KEY` in the environment, or keep it in `~/.env`
   (`NANO_GPT_API_KEY=...`).
 
+## Private metadata
+
+Rich metadata (prompts, models, settings, modifiers/traces, exact paths) is never written next to
+the artifact and never printed by `--json`; stdout only exposes the artifact path(s). Metadata goes
+to a private `0700` directory with `0600` files, default
+`~/.local/state/neroka/metadata/photobooth/`. Override with `--metadata-dir DIR`,
+`PHOTOBOOTH_METADATA_DIR`, or shared `NEROKA_METADATA_DIR` (creates one subdirectory per tool).
+Keep that directory outside the agent workspace / allowed roots.
+
 ## Build
 
 ```sh
