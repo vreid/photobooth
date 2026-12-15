@@ -42,6 +42,7 @@ not a secret store; the API key is never embedded, it is read at runtime from th
 | `--name NAME` | base filename (default `photobooth-<timestamp>-<slug>`) |
 | `--ratio RATIO` | aspect ratio override: `1:1`, `16:9`, `9:16`, `3:2`, `2:3`, `4:3`, `3:4` |
 | `--ref IDS` | comma-separated embedded ref ids (default: manifest default) |
+| `--prompts-dir DIR` | directory with `system/` and `user/` markdown prompts (default: embedded) |
 | `--expression TEXT` | force an expression instead of letting the model choose |
 | `--random-expression` | pick a random expression from the predefined set |
 | `--n N` | images to request, 1-4 (default 1) |
@@ -51,6 +52,32 @@ not a secret store; the API key is never embedded, it is read at runtime from th
 
 Each saved image gets a sidecar `.json` with the request, final prompt, expression, aspect ratio,
 refs, and model names.
+
+## Embedded prompts
+
+The system and user prompts live as numbered markdown fragments under `assets/prompts/` and are
+embedded into the binary with `//go:embed`:
+
+```
+assets/prompts/
+  system/001_base.md
+  system/002_identity.md
+  system/003_seedream_structure.md
+  system/004_tone_and_content.md
+  system/005_reference_images.md
+  user/001_request.md
+  user/002_expression.md
+  user/003_output.md
+```
+
+Files are concatenated in lexical filename order, separated by blank lines. Numbering keeps the
+order explicit and lets you add, remove, or reorder fragments without touching code. Supported
+placeholders: `{{REFS}}` (system), `{{REQUEST}}` and `{{EXPRESSION}}` (user). A user fragment that
+uses `{{EXPRESSION}}` is dropped automatically when no expression is forced.
+
+Point `--prompts-dir DIR` or `PHOTOBOOTH_PROMPTS_DIR` at a directory containing `system/` and
+`user/` to override the embedded prompts at runtime without rebuilding. `--dry-run` shows the
+resulting prompt without spending API credit.
 
 ## Embedded references
 

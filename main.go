@@ -41,6 +41,7 @@ type options struct {
 	name             string
 	ratio            string
 	ref              string
+	promptsDir       string
 	expression       string
 	randomExpression bool
 	dryRun           bool
@@ -116,6 +117,7 @@ func buildFlags() []cli.Flag {
 		&cli.StringFlag{Name: "name", Usage: "base filename"},
 		&cli.StringFlag{Name: "ratio", Usage: "aspect ratio override"},
 		&cli.StringFlag{Name: "ref", Usage: "comma-separated embedded ref ids"},
+		&cli.StringFlag{Name: "prompts-dir", Usage: "directory with system/ and user/ prompt markdown (overrides embedded)"},
 		&cli.StringFlag{Name: "expression", Usage: "force an expression"},
 		&cli.BoolFlag{Name: "random-expression", Usage: "pick a random expression"},
 		&cli.BoolFlag{Name: "dry-run", Usage: "show the prompt without generating"},
@@ -151,6 +153,7 @@ func optionsFromCommand(cmd *cli.Command) options {
 		name:             cmd.String("name"),
 		ratio:            cmd.String("ratio"),
 		ref:              cmd.String("ref"),
+		promptsDir:       cmd.String("prompts-dir"),
 		expression:       cmd.String("expression"),
 		randomExpression: cmd.Bool("random-expression"),
 		dryRun:           cmd.Bool("dry-run"),

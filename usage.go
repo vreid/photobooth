@@ -23,6 +23,7 @@ Flags:
   --name NAME            Base filename (default photobooth-<timestamp>-<slug>)
   --ratio RATIO          Aspect ratio: 1:1, 16:9, 9:16, 3:2, 2:3, 4:3, 3:4
   --ref IDS              Comma-separated embedded ref ids (default: manifest default)
+  --prompts-dir DIR      Directory with system/ and user/ markdown prompts (default: embedded)
   --expression TEXT      Force an expression instead of letting the model choose
   --random-expression    Pick a random expression from the predefined set
   --n N                  Images to request, 1-4 (default 1)
@@ -34,6 +35,7 @@ Environment:
   NANO_GPT_API_KEY       API key (falls back to key in ~/.env)
   NANO_GPT_BASE_URL      Override API base (default https://api.nano-gpt.com)
   PHOTOBOOTH_FULL_HELP   Set to 1 to show this full usage on --help
+  PHOTOBOOTH_PROMPTS_DIR Same as --prompts-dir
 
 Examples:
   photobooth "me at a beach"

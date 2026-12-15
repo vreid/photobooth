@@ -99,7 +99,12 @@ func execute(opts options) (result, error) {
 		return result{}, err
 	}
 
-	plan, err := writePrompt(key, opts.request, expression, refsAll)
+	prompts, err := loadPromptSet(opts.promptsDir)
+	if err != nil {
+		return result{}, err
+	}
+
+	plan, err := writePrompt(key, opts.request, expression, refsAll, prompts)
 	if err != nil {
 		return result{}, err
 	}
@@ -271,12 +276,12 @@ func refNames(refs []Ref) []string {
 	return names
 }
 
-func writePrompt(key, request, expression string, refs []Ref) (promptPlan, error) {
+func writePrompt(key, request, expression string, refs []Ref, prompts promptSet) (promptPlan, error) {
 	req := chatRequest{
 		Model: chatModel,
 		Messages: []chatMessage{
-			{Role: "system", Content: buildSystemPrompt(refs)},
-			{Role: "user", Content: buildUserPrompt(request, expression)},
+			{Role: "system", Content: renderSystemPrompt(prompts, refs)},
+			{Role: "user", Content: renderUserPrompt(prompts, request, expression)},
 		},
 		Temperature: promptTemperature,
 		MaxTokens:   promptMaxTokens,
