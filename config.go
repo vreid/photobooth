@@ -16,22 +16,83 @@ import (
 )
 
 const (
-	chatModel  = "yetalabs/kimi-k3.1-pro-abliterated"
-	imageModel = "bytedance/seedream-v5.0-pro"
-	extPNG     = ".png"
-	extJPG     = ".jpg"
+	providerNanoGPT      = "nanogpt"
+	providerOpenRouter   = "openrouter"
+	defaultProvider      = providerNanoGPT
+	chatModel            = "yetalabs/kimi-k3.1-pro-abliterated"
+	imageModel           = "bytedance/seedream-v5.0-pro"
+	openRouterImageModel = "bytedance-seed/seedream-5-0-pro"
+	nanoGPTBaseURL       = "https://api.nano-gpt.com"
+	openRouterBaseURL    = "https://openrouter.ai/api"
+	extPNG               = ".png"
+	extJPG               = ".jpg"
 )
 
-func apiBase() string {
+func providerOrDefault(provider string) string {
+	provider = strings.ToLower(strings.TrimSpace(provider))
+	if provider == "" {
+		if v := strings.ToLower(strings.TrimSpace(os.Getenv("PHOTOBOOTH_PROVIDER"))); v != "" {
+			return v
+		}
+
+		return defaultProvider
+	}
+
+	return provider
+}
+
+func validProvider(provider string) bool {
+	switch provider {
+	case providerNanoGPT, providerOpenRouter:
+		return true
+	default:
+		return false
+	}
+}
+
+// apiBase returns the provider API root (chat calls stay on NanoGPT).
+func apiBase(provider string) string {
+	if providerOrDefault(provider) == providerOpenRouter {
+		if v := strings.TrimSpace(os.Getenv("OPENROUTER_BASE_URL")); v != "" {
+			return strings.TrimRight(v, "/")
+		}
+
+		return openRouterBaseURL
+	}
+
 	if v := strings.TrimSpace(os.Getenv("NANO_GPT_BASE_URL")); v != "" {
 		return strings.TrimRight(v, "/")
 	}
 
-	return "https://api.nano-gpt.com"
+	return nanoGPTBaseURL
 }
 
-func loadAPIKey() (string, error) {
-	for _, keyName := range []string{"NANO_GPT_API_KEY", "NANOGPT_API_KEY"} {
+func nanoGPTBase() string {
+	if v := strings.TrimSpace(os.Getenv("NANO_GPT_BASE_URL")); v != "" {
+		return strings.TrimRight(v, "/")
+	}
+
+	return nanoGPTBaseURL
+}
+
+func imageModelFor(provider string) string {
+	if providerOrDefault(provider) == providerOpenRouter {
+		return openRouterImageModel
+	}
+
+	return imageModel
+}
+
+func loadAPIKey(provider string) (string, error) {
+	if providerOrDefault(provider) == providerOpenRouter {
+		return loadKeyFromNames([]string{"OPENROUTER_API_KEY"}, "OPENROUTER_API_KEY")
+	}
+
+	return loadKeyFromNames([]string{"NANO_GPT_API_KEY", "NANOGPT_API_KEY"}, "NANO_GPT_API_KEY")
+}
+
+func loadKeyFromNames(names []string, label string) (string, error) {
+	for _, keyName := range names {
 		if v := strings.TrimSpace(os.Getenv(keyName)); v != "" {
 			return v, nil
 		}
@@ -39,23 +100,23 @@ func loadAPIKey() (string, error) {
 
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return "", fmt.Errorf("NANO_GPT_API_KEY not set and cannot locate home dir: %w", err)
+		return "", fmt.Errorf("%s not set and cannot locate home dir: %w", label, err)
 	}
 
-	return readEnvKey(filepath.Join(home, ".env"))
+	return readEnvKey(filepath.Join(home, ".env"), names, label)
 }
 
-func readEnvKey(envPath string) (string, error) {
+func readEnvKey(envPath string, names []string, label string) (string, error) {
 	//nolint:gosec // reading the user's own ~/.env key file is intentional
 	f, err := os.Open(envPath)
 	if err != nil {
-		return "", fmt.Errorf("NANO_GPT_API_KEY not set and cannot read %s: %w", envPath, err)
+		return "", fmt.Errorf("%s not set and cannot read %s: %w", label, envPath, err)
 	}
 	defer func() { _ = f.Close() }()
 
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
-		if key := parseEnvLine(sc.Text()); key != "" {
+		if key := parseEnvLine(sc.Text(), names); key != "" {
 			return key, nil
 		}
 	}
@@ -64,10 +125,10 @@ func readEnvKey(envPath string) (string, error) {
 		return "", fmt.Errorf("read %s: %w", envPath, err)
 	}
 
-	return "", fmt.Errorf("NANO_GPT_API_KEY not found in environment or %s", envPath)
+	return "", fmt.Errorf("%s not found in environment or %s", label, envPath)
 }
 
-func parseEnvLine(line string) string {
+func parseEnvLine(line string, names []string) string {
 	line = strings.TrimSpace(line)
 	if line == "" || strings.HasPrefix(line, "#") {
 		return ""
@@ -81,7 +142,17 @@ func parseEnvLine(line string) string {
 	}
 
 	key = strings.TrimSpace(key)
-	if key != "NANO_GPT_API_KEY" && key != "NANOGPT_API_KEY" {
+	matched := false
+
+	for _, name := range names {
+		if key == name {
+			matched = true
+
+			break
+		}
+	}
+
+	if !matched {
 		return ""
 	}
 

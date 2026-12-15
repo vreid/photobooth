@@ -42,6 +42,7 @@ type options struct {
 	ratio            string
 	ref              string
 	effort           string
+	provider         string
 	promptsDir       string
 	expression       string
 	randomExpression bool
@@ -122,6 +123,7 @@ func buildFlags() []cli.Flag {
 		&cli.StringFlag{Name: "ratio", Usage: "aspect ratio override"},
 		&cli.StringFlag{Name: "ref", Usage: "comma-separated embedded ref ids"},
 		&cli.StringFlag{Name: "effort", Value: defaultEffort, Usage: "prompt model reasoning effort: low, high, max"},
+		&cli.StringFlag{Name: "provider", Value: defaultProvider, Usage: "image provider: nanogpt, openrouter"},
 		&cli.StringFlag{Name: "prompts-dir", Usage: "directory with system/ and user/ prompt markdown (overrides embedded)"},
 		&cli.StringFlag{Name: "expression", Usage: "force an expression"},
 		&cli.BoolFlag{Name: "random-expression", Usage: "pick a random expression"},
@@ -162,6 +164,7 @@ func optionsFromCommand(cmd *cli.Command) options {
 		ratio:            cmd.String("ratio"),
 		ref:              cmd.String("ref"),
 		effort:           cmd.String("effort"),
+		provider:         cmd.String("provider"),
 		promptsDir:       cmd.String("prompts-dir"),
 		expression:       cmd.String("expression"),
 		randomExpression: cmd.Bool("random-expression"),
@@ -218,6 +221,10 @@ func validateOptions(opts options) error {
 
 	if !validEffort(opts.effort) {
 		return fmt.Errorf("invalid --effort %q (allowed: low, high, max)", opts.effort)
+	}
+
+	if !validProvider(providerOrDefault(opts.provider)) {
+		return fmt.Errorf("invalid --provider %q (allowed: nanogpt, openrouter)", opts.provider)
 	}
 
 	if opts.modifierMin < 0 || opts.modifierMax < 0 || opts.modifierMin > opts.modifierMax {
