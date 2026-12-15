@@ -1,0 +1,4 @@
+/photobooth
+/photobooth-garbled
+*.json
+!assets/refs/manifest.json
