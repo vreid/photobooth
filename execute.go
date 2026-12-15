@@ -16,27 +16,28 @@ const (
 	dirMode           = 0o750
 	fileMode          = 0o600
 	promptTemperature = 0.7
-	promptMaxTokens   = 2000
+	promptMaxTokens   = 8192
 	promptTimeout     = 240 * time.Second
 	maxSlugLen        = 32
 	defaultEffort     = "max"
 )
 
 type result struct {
-	Request      string   `json:"request"`
-	Prompt       string   `json:"prompt"`
-	Expression   string   `json:"expression"`
-	AspectRatio  string   `json:"aspect_ratio"`
-	Refs         []string `json:"refs"`
-	ImageModel   string   `json:"image_model"`
-	PromptModel  string   `json:"prompt_model"`
-	ImagePath    string   `json:"image_path,omitempty"`
-	ImagePaths   []string `json:"image_paths,omitempty"`
-	CostUSD      float64  `json:"cost_usd,omitempty"`
-	DryRun       bool     `json:"dry_run,omitempty"`
-	RequestID    string   `json:"request_id,omitempty"`
-	PromptTokens int      `json:"prompt_tokens,omitempty"`
-	Effort       string   `json:"effort,omitempty"`
+	Request      string           `json:"request"`
+	Prompt       string           `json:"prompt"`
+	Expression   string           `json:"expression"`
+	AspectRatio  string           `json:"aspect_ratio"`
+	Refs         []string         `json:"refs"`
+	ImageModel   string           `json:"image_model"`
+	PromptModel  string           `json:"prompt_model"`
+	ImagePath    string           `json:"image_path,omitempty"`
+	ImagePaths   []string         `json:"image_paths,omitempty"`
+	CostUSD      float64          `json:"cost_usd,omitempty"`
+	DryRun       bool             `json:"dry_run,omitempty"`
+	RequestID    string           `json:"request_id,omitempty"`
+	PromptTokens int              `json:"prompt_tokens,omitempty"`
+	Effort       string           `json:"effort,omitempty"`
+	Modifiers    []modifierChosen `json:"modifiers,omitempty"`
 }
 
 type chatMessage struct {
@@ -109,7 +110,12 @@ func execute(opts options) (result, error) {
 
 	effort := effortOrDefault(opts.effort)
 
-	plan, err := writePrompt(key, opts.request, expression, refsAll, prompts, effort)
+	modifiers, err := resolveModifiers(opts)
+	if err != nil {
+		return result{}, err
+	}
+
+	plan, err := writePrompt(key, opts.request, expression, refsAll, prompts, effort, modifiers)
 	if err != nil {
 		return result{}, err
 	}
@@ -133,6 +139,7 @@ func execute(opts options) (result, error) {
 		ImageModel:  imageModel,
 		PromptModel: chatModel,
 		Effort:      effort,
+		Modifiers:   chosenModifiers(modifiers),
 		DryRun:      opts.dryRun,
 	}
 	if opts.dryRun {
@@ -282,12 +289,18 @@ func refNames(refs []Ref) []string {
 	return names
 }
 
-func writePrompt(key, request, expression string, refs []Ref, prompts promptSet, effort string) (promptPlan, error) {
+func writePrompt(
+	key, request, expression string,
+	refs []Ref,
+	prompts promptSet,
+	effort string,
+	modifiers []modifier,
+) (promptPlan, error) {
 	req := chatRequest{
 		Model: chatModel,
 		Messages: []chatMessage{
 			{Role: "system", Content: renderSystemPrompt(prompts, refs)},
-			{Role: "user", Content: renderUserPrompt(prompts, request, expression)},
+			{Role: "user", Content: renderUserPrompt(prompts, request, expression, modifiers)},
 		},
 		Temperature:     promptTemperature,
 		MaxTokens:       promptMaxTokens,
@@ -346,6 +359,7 @@ func writeSidecar(opts options, base string, res *result) error {
 		"image_model":  res.ImageModel,
 		"prompt_model": res.PromptModel,
 		"effort":       res.Effort,
+		"modifiers":    res.Modifiers,
 		"image_path":   res.ImagePath,
 	}
 
@@ -360,6 +374,36 @@ func writeSidecar(opts options, base string, res *result) error {
 	}
 
 	return nil
+}
+
+func resolveModifiers(opts options) ([]modifier, error) {
+	minCount, maxCount := opts.modifierMin, opts.modifierMax
+	if opts.noModifiers {
+		return nil, nil
+	}
+
+	if opts.modifierMin == 0 && opts.modifierMax == 0 {
+		minCount, maxCount = defaultModMin, defaultModMax
+	}
+
+	if opts.modifierMin == 0 {
+		minCount = opts.modifierMax
+	}
+
+	if opts.modifierMax == 0 {
+		maxCount = opts.modifierMin
+	}
+
+	if minCount < 0 || maxCount < 0 || minCount > maxCount {
+		return nil, fmt.Errorf("invalid modifier range %d-%d", minCount, maxCount)
+	}
+
+	catalog, err := loadModifierCatalog("")
+	if err != nil {
+		return nil, err
+	}
+
+	return pickRandomModifiers(catalog, minCount, maxCount)
 }
 
 func effortOrDefault(effort string) string {

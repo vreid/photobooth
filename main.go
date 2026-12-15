@@ -47,6 +47,9 @@ type options struct {
 	randomExpression bool
 	dryRun           bool
 	jsonOutput       bool
+	noModifiers      bool
+	modifierMin      int
+	modifierMax      int
 	n                int
 }
 
@@ -122,6 +125,9 @@ func buildFlags() []cli.Flag {
 		&cli.StringFlag{Name: "prompts-dir", Usage: "directory with system/ and user/ prompt markdown (overrides embedded)"},
 		&cli.StringFlag{Name: "expression", Usage: "force an expression"},
 		&cli.BoolFlag{Name: "random-expression", Usage: "pick a random expression"},
+		&cli.BoolFlag{Name: "no-modifiers", Usage: "disable random modifiers"},
+		&cli.IntFlag{Name: "modifiers-min", Value: defaultModMin, Usage: "minimum modifier categories (default 2)"},
+		&cli.IntFlag{Name: "modifiers-max", Value: defaultModMax, Usage: "maximum modifier categories (default 4)"},
 		&cli.BoolFlag{Name: "dry-run", Usage: "show the prompt without generating"},
 		&cli.BoolFlag{Name: "json", Usage: "print a JSON result"},
 		&cli.IntFlag{Name: "n", Value: 1, Usage: "number of images (1-4)"},
@@ -159,6 +165,9 @@ func optionsFromCommand(cmd *cli.Command) options {
 		promptsDir:       cmd.String("prompts-dir"),
 		expression:       cmd.String("expression"),
 		randomExpression: cmd.Bool("random-expression"),
+		noModifiers:      cmd.Bool("no-modifiers"),
+		modifierMin:      cmd.Int("modifiers-min"),
+		modifierMax:      cmd.Int("modifiers-max"),
 		dryRun:           cmd.Bool("dry-run"),
 		jsonOutput:       cmd.Bool("json"),
 		n:                cmd.Int("n"),
@@ -209,6 +218,10 @@ func validateOptions(opts options) error {
 
 	if !validEffort(opts.effort) {
 		return fmt.Errorf("invalid --effort %q (allowed: low, high, max)", opts.effort)
+	}
+
+	if opts.modifierMin < 0 || opts.modifierMax < 0 || opts.modifierMin > opts.modifierMax {
+		return fmt.Errorf("invalid modifier range: --modifiers-min %d --modifiers-max %d", opts.modifierMin, opts.modifierMax)
 	}
 
 	return nil

@@ -46,6 +46,9 @@ not a secret store; the API key is never embedded, it is read at runtime from th
 | `--prompts-dir DIR` | directory with `system/` and `user/` markdown prompts (default: embedded) |
 | `--expression TEXT` | force an expression instead of letting the model choose |
 | `--random-expression` | pick a random expression from the predefined set |
+| `--no-modifiers` | disable random modifiers |
+| `--modifiers-min N` | minimum modifier categories (default 2) |
+| `--modifiers-max N` | maximum modifier categories (default 4) |
 | `--n N` | images to request, 1-4 (default 1) |
 | `--dry-run` | show the planned prompt without calling the image API |
 | `--json` | print a JSON result instead of only the saved path |
@@ -88,6 +91,18 @@ image into `assets/refs/`, add an entry to the manifest, and rebuild. The prompt
 the manifest entries and can pick a non-default ref when a request calls for one.
 
 Current default: `clean_v1` (`assets/refs/neroka_face_ref_clean_v1.jpg`).
+
+## Random modifiers
+
+Each generation picks between 2 and 4 modifier categories (default) and one modifier from each,
+from the embedded `assets/modifiers/<category>/*.md` pool. Categories currently include:
+`lighting`, `camera`, `grade`, `mood`, `weather`, `realism`, `wardrobe`, and `nsfw` (explicit).
+They are appended to the user prompt as a `{{MODIFIERS}}` block and logged in the result and
+sidecar JSON under `"modifiers"`.
+
+Override with `--modifiers-min N --modifiers-max N`, or disable with `--no-modifiers`. Set
+`PHOTOBOOTH_MODIFIERS_DIR` to a directory of category subdirectories to replace the embedded
+pool at runtime.
 
 ## Prompt model effort
 

@@ -17,6 +17,7 @@ const (
 	promptPlaceholderRequest    = "{{REQUEST}}"
 	promptPlaceholderExpression = "{{EXPRESSION}}"
 	promptPlaceholderRefs       = "{{REFS}}"
+	promptPlaceholderModifiers  = "{{MODIFIERS}}"
 	promptsDirEnv               = "PHOTOBOOTH_PROMPTS_DIR"
 )
 
@@ -150,9 +151,10 @@ func renderSystemPrompt(set promptSet, refs []Ref) string {
 	}, "")
 }
 
-func renderUserPrompt(set promptSet, request, forcedExpression string) string {
+func renderUserPrompt(set promptSet, request, forcedExpression string, modifiers []modifier) string {
 	return renderFragments(set.user, map[string]string{
 		promptPlaceholderRequest:    request,
 		promptPlaceholderExpression: forcedExpression,
+		promptPlaceholderModifiers:  renderModifierBlock(modifiers),
 	}, promptPlaceholderExpression)
 }

@@ -26,6 +26,9 @@ Flags:
   --prompts-dir DIR      Directory with system/ and user/ markdown prompts (default: embedded)
   --expression TEXT      Force an expression instead of letting the model choose
   --random-expression    Pick a random expression from the predefined set
+  --no-modifiers         Disable random modifiers
+  --modifiers-min N      Minimum modifier categories to pick (default 2)
+  --modifiers-max N      Maximum modifier categories to pick (default 4)
   --n N                  Images to request, 1-4 (default 1)
   --dry-run              Show the planned prompt without calling the image API
   --json                 Print a JSON result instead of only the saved path
@@ -36,6 +39,7 @@ Environment:
   NANO_GPT_BASE_URL      Override API base (default https://api.nano-gpt.com)
   PHOTOBOOTH_FULL_HELP   Set to 1 to show this full usage on --help
   PHOTOBOOTH_PROMPTS_DIR Same as --prompts-dir
+  PHOTOBOOTH_MODIFIERS_DIR Override embedded modifiers directory
 
 Examples:
   photobooth "me at a beach"
