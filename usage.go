@@ -23,7 +23,7 @@ Flags:
   --ratio RATIO          Aspect ratio: 1:1, 16:9, 9:16, 3:2, 2:3, 4:3, 3:4
   --ref IDS              Comma-separated embedded ref ids (default: manifest default)
   --effort LEVEL         Prompt model reasoning effort: low, high, max (default max)
-  --provider NAME        Image provider: nanogpt, openrouter (default nanogpt)
+  --provider NAME        Image endpoint: nanogpt, nanogpt-legacy (default nanogpt)
   --prompts-dir DIR      Directory with system/ and user/ markdown prompts (default: embedded)
   --expression TEXT      Force an expression instead of letting the model choose
   --random-expression    Pick a random expression from the predefined set
@@ -37,7 +37,6 @@ Flags:
 
 Environment:
   NANO_GPT_API_KEY       Prompt model + NanoGPT image key (falls back to ~/.env)
-  OPENROUTER_API_KEY     OpenRouter image key when --provider openrouter
   NANO_GPT_BASE_URL      Override API base (default https://api.nano-gpt.com)
   PHOTOBOOTH_FULL_HELP   Set to 1 to show this full usage on --help
   PHOTOBOOTH_PROMPTS_DIR Same as --prompts-dir

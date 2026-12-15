@@ -67,7 +67,7 @@ type chatResponse struct {
 type imageRequest struct {
 	Model               string           `json:"model"`
 	Prompt              string           `json:"prompt"`
-	Resolution          string           `json:"resolution"`
+	Resolution          string           `json:"resolution,omitempty"`
 	AspectRatio         string           `json:"aspect_ratio,omitempty"`
 	NImages             int              `json:"nImages,omitempty"`
 	N                   int              `json:"n,omitempty"`
@@ -83,17 +83,6 @@ type inputReference struct {
 
 type inputImageURL struct {
 	URL string `json:"url"`
-}
-
-type openRouterResponse struct {
-	Created int `json:"created"`
-	Data    []struct {
-		B64JSON   string `json:"b64_json"`
-		MediaType string `json:"media_type"`
-	} `json:"data"`
-	Usage struct {
-		Cost float64 `json:"cost"`
-	} `json:"usage"`
 }
 
 type imageResponse struct {
@@ -117,12 +106,17 @@ func execute(opts options) (result, error) {
 		return result{}, err
 	}
 
+	provider, err := resolveProvider(opts.provider)
+	if err != nil {
+		return result{}, err
+	}
+
 	expression := strings.TrimSpace(opts.expression)
 	if opts.randomExpression {
 		expression = pickRandomExpression()
 	}
 
-	provider, key, chatKey, err := resolveProviderKeys(opts.provider)
+	key, err := loadAPIKey(provider)
 	if err != nil {
 		return result{}, err
 	}
@@ -139,11 +133,34 @@ func execute(opts options) (result, error) {
 		return result{}, err
 	}
 
-	plan, err := writePrompt(chatKey, opts.request, expression, refsAll, prompts, effort, modifiers)
+	plan, err := writePrompt(key, opts.request, expression, refsAll, prompts, effort, modifiers)
 	if err != nil {
 		return result{}, err
 	}
 
+	res, selected, err := buildResult(opts, refsAll, refs, plan, expression, effort, provider, modifiers)
+	if err != nil {
+		return result{}, err
+	}
+
+	if opts.dryRun {
+		return res, nil
+	}
+
+	if err := generateImages(opts, key, selected, res.Prompt, res.AspectRatio, &res); err != nil {
+		return result{}, err
+	}
+
+	return res, nil
+}
+
+func buildResult(
+	opts options,
+	refsAll, refs []Ref,
+	plan promptPlan,
+	expression, effort, provider string,
+	modifiers []modifier,
+) (result, []Ref, error) {
 	ratio, finalExpression := resolveRatioAndExpression(opts, plan, expression)
 	if !strings.Contains(strings.ToLower(plan.Prompt), strings.ToLower(finalExpression)) {
 		plan.Prompt += " Expression: " + finalExpression + "."
@@ -151,31 +168,22 @@ func execute(opts options) (result, error) {
 
 	selected, err := selectPlanRefs(refsAll, refs, plan)
 	if err != nil {
-		return result{}, err
+		return result{}, nil, err
 	}
 
-	res := result{
+	return result{
 		Request:     opts.request,
 		Prompt:      plan.Prompt,
 		Expression:  finalExpression,
 		AspectRatio: ratio,
 		Refs:        refNames(selected),
-		ImageModel:  imageModelFor(provider),
+		ImageModel:  imageModel,
 		PromptModel: chatModel,
 		Effort:      effort,
 		Provider:    provider,
 		Modifiers:   chosenModifiers(modifiers),
 		DryRun:      opts.dryRun,
-	}
-	if opts.dryRun {
-		return res, nil
-	}
-
-	if err := generateImages(opts, key, selected, plan.Prompt, ratio, &res); err != nil {
-		return result{}, err
-	}
-
-	return res, nil
+	}, selected, nil
 }
 
 func resolveRatioAndExpression(opts options, plan promptPlan, expression string) (string, string) {
@@ -197,18 +205,28 @@ func resolveRatioAndExpression(opts options, plan promptPlan, expression string)
 
 func generateImages(opts options, key string, refs []Ref, prompt, ratio string, res *result) error {
 	provider := providerOrDefault(opts.provider)
-	if provider == providerOpenRouter {
-		return generateImagesOpenRouter(opts, key, refs, prompt, ratio, res)
+
+	var payload imageRequest
+
+	var err error
+
+	if provider == providerNanoGPTLegacy {
+		payload, err = buildLegacyImagePayload(opts.n, prompt, ratio, refs)
+	} else {
+		payload, err = buildNormalizedImagePayload(opts.n, prompt, ratio, refs)
 	}
 
-	payload, err := buildImagePayload(opts.n, prompt, ratio, refs)
 	if err != nil {
 		return err
 	}
 
 	var resp imageResponse
 
-	url := nanoGPTBase() + "/api/v1/images/generations"
+	url := nanoGPTBase() + "/api/v1/images"
+	if provider == providerNanoGPTLegacy {
+		url = nanoGPTBase() + "/api/v1/images/generations"
+	}
+
 	if err := postJSON(url, key, payload, &resp, 0, false); err != nil {
 		return err
 	}
@@ -237,79 +255,6 @@ func generateImages(opts options, key string, refs []Ref, prompt, ratio string, 
 	res.RequestID = resp.RequestID
 
 	return writeSidecar(opts, base, res)
-}
-
-func generateImagesOpenRouter(opts options, key string, refs []Ref, prompt, ratio string, res *result) error {
-	if opts.n > 1 {
-		return errors.New("openrouter Seedream 5.0 Pro returns one image per request; use --n 1")
-	}
-
-	payload, err := buildOpenRouterImagePayload(prompt, ratio, refs)
-	if err != nil {
-		return err
-	}
-
-	var resp openRouterResponse
-
-	url := apiBase(providerOpenRouter) + "/v1/images"
-	if err := postJSON(url, key, payload, &resp, 0, true); err != nil {
-		return err
-	}
-
-	if len(resp.Data) == 0 {
-		return errors.New("openrouter image API returned no images")
-	}
-
-	data := make([]struct {
-		B64JSON string `json:"b64_json"`
-	}, len(resp.Data))
-	for i, item := range resp.Data {
-		data[i].B64JSON = item.B64JSON
-	}
-
-	if err := os.MkdirAll(opts.outDir, dirMode); err != nil {
-		return fmt.Errorf("create output dir: %w", err)
-	}
-
-	base := opts.name
-	if base == "" {
-		base = defaultBaseName(opts.request)
-	}
-
-	paths, err := saveImages(opts, base, data)
-	if err != nil {
-		return err
-	}
-
-	res.ImagePath = paths[0]
-	res.ImagePaths = paths
-	res.CostUSD = resp.Usage.Cost
-
-	return writeSidecar(opts, base, res)
-}
-
-func buildOpenRouterImagePayload(prompt, ratio string, refs []Ref) (imageRequest, error) {
-	references := make([]inputReference, 0, len(refs))
-	for _, ref := range refs {
-		u, err := dataURL(ref)
-		if err != nil {
-			return imageRequest{}, err
-		}
-
-		references = append(references, inputReference{
-			Type:     "image_url",
-			ImageURL: inputImageURL{URL: u},
-		})
-	}
-
-	return imageRequest{
-		Model:           imageModelFor(providerOpenRouter),
-		Prompt:          prompt,
-		Resolution:      "2K",
-		AspectRatio:     ratio,
-		N:               1,
-		InputReferences: references,
-	}, nil
 }
 
 func saveImages(opts options, base string, data []struct {
@@ -362,7 +307,7 @@ func selectPlanRefs(all, current []Ref, plan promptPlan) ([]Ref, error) {
 	return out, nil
 }
 
-func buildImagePayload(n int, prompt, ratio string, refs []Ref) (imageRequest, error) {
+func buildLegacyImagePayload(n int, prompt, ratio string, refs []Ref) (imageRequest, error) {
 	urls := make([]string, 0, len(refs))
 	for _, ref := range refs {
 		u, err := dataURL(ref)
@@ -380,6 +325,30 @@ func buildImagePayload(n int, prompt, ratio string, refs []Ref) (imageRequest, e
 		NImages:             n,
 		ShowExplicitContent: true,
 		ImageDataURLs:       urls,
+	}, nil
+}
+
+func buildNormalizedImagePayload(n int, prompt, ratio string, refs []Ref) (imageRequest, error) {
+	references := make([]inputReference, 0, len(refs))
+	for _, ref := range refs {
+		u, err := dataURL(ref)
+		if err != nil {
+			return imageRequest{}, err
+		}
+
+		references = append(references, inputReference{
+			Type:     "image_url",
+			ImageURL: inputImageURL{URL: u},
+		})
+	}
+
+	return imageRequest{
+		Model:               imageModel,
+		Prompt:              prompt,
+		Resolution:          ratio,
+		N:                   n,
+		ShowExplicitContent: true,
+		InputReferences:     references,
 	}, nil
 }
 
@@ -528,24 +497,11 @@ func validEffort(effort string) bool {
 	}
 }
 
-func resolveProviderKeys(providerOpt string) (string, string, string, error) {
+func resolveProvider(providerOpt string) (string, error) {
 	provider := providerOrDefault(providerOpt)
 	if !validProvider(provider) {
-		return "", "", "", fmt.Errorf("unknown provider %q (allowed: nanogpt, openrouter)", provider)
+		return "", fmt.Errorf("unknown provider %q (allowed: nanogpt, nanogpt-legacy)", provider)
 	}
 
-	key, err := loadAPIKey(provider)
-	if err != nil {
-		return "", "", "", err
-	}
-
-	chatKey := key
-	if provider != providerNanoGPT {
-		chatKey, err = loadAPIKey(providerNanoGPT)
-		if err != nil {
-			return "", "", "", err
-		}
-	}
-
-	return provider, key, chatKey, nil
+	return provider, nil
 }

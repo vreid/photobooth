@@ -43,7 +43,7 @@ not a secret store; the API key is never embedded, it is read at runtime from th
 | `--ratio RATIO` | aspect ratio override: `1:1`, `16:9`, `9:16`, `3:2`, `2:3`, `4:3`, `3:4` |
 | `--ref IDS` | comma-separated embedded ref ids (default: manifest default) |
 | `--effort LEVEL` | prompt-model reasoning effort: `low`, `high`, `max` (default `max`) |
-| `--provider NAME` | image provider: `nanogpt` (default) or `openrouter` |
+| `--provider NAME` | image endpoint: `nanogpt` (default, normalized `/api/v1/images`) or `nanogpt-legacy` (`/api/v1/images/generations`) |
 | `--prompts-dir DIR` | directory with `system/` and `user/` markdown prompts (default: embedded) |
 | `--expression TEXT` | force an expression instead of letting the model choose |
 | `--random-expression` | pick a random expression from the predefined set |
@@ -117,13 +117,13 @@ The Kimi prompt model supports reasoning effort `low`, `high`, or `max`. Photobo
    prompt (identity carried by the reference, six-layer Seedream structure, inline exclusions,
    imperfection engineering, no face descriptors, no phone/phantom cameraman, no bows, etc.).
    The model returns strict JSON: `prompt`, `aspect_ratio`, `expression`, optional `refs`.
-3. `POST /api/v1/images/generations` with `bytedance/seedream-v5.0-pro`, `showExplicitContent: true`,
-   `imageDataUrls` containing the embedded refs, and the selected ratio as `resolution`.
+3. `POST /api/v1/images` with `bytedance/seedream-v5.0-pro`, `showExplicitContent: true`,
+   `input_references` containing the embedded refs, `resolution` set to the chosen ratio, `n`.
+   `--provider nanogpt-legacy` switches to `POST /api/v1/images/generations` with `imageDataUrls`.
 4. Decode `b64_json`, save the image and sidecar, print the path.
 
-The normalized `/api/v1/images` endpoint rejects Seedream Pro in some regions (tested from Germany:
-`403 model_unavailable_in_country`), so the app uses the legacy `/api/v1/images/generations` route
-which works with `imageDataUrls`.
+The normalized `/api/v1/images` endpoint is region-gated by NanoGPT (verified under a Japan VPN exit;
+from Germany it returned `403 model_unavailable_in_country`).
 
 ## Notes
 

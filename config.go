@@ -16,16 +16,14 @@ import (
 )
 
 const (
-	providerNanoGPT      = "nanogpt"
-	providerOpenRouter   = "openrouter"
-	defaultProvider      = providerNanoGPT
-	chatModel            = "yetalabs/kimi-k3.1-pro-abliterated"
-	imageModel           = "bytedance/seedream-v5.0-pro"
-	openRouterImageModel = "bytedance-seed/seedream-5-0-pro"
-	nanoGPTBaseURL       = "https://api.nano-gpt.com"
-	openRouterBaseURL    = "https://openrouter.ai/api"
-	extPNG               = ".png"
-	extJPG               = ".jpg"
+	providerNanoGPT       = "nanogpt"
+	providerNanoGPTLegacy = "nanogpt-legacy"
+	defaultProvider       = providerNanoGPT
+	chatModel             = "yetalabs/kimi-k3.1-pro-abliterated"
+	imageModel            = "bytedance/seedream-v5.0-pro"
+	nanoGPTBaseURL        = "https://api.nano-gpt.com"
+	extPNG                = ".png"
+	extJPG                = ".jpg"
 )
 
 func providerOrDefault(provider string) string {
@@ -43,28 +41,11 @@ func providerOrDefault(provider string) string {
 
 func validProvider(provider string) bool {
 	switch provider {
-	case providerNanoGPT, providerOpenRouter:
+	case providerNanoGPT, providerNanoGPTLegacy:
 		return true
 	default:
 		return false
 	}
-}
-
-// apiBase returns the provider API root (chat calls stay on NanoGPT).
-func apiBase(provider string) string {
-	if providerOrDefault(provider) == providerOpenRouter {
-		if v := strings.TrimSpace(os.Getenv("OPENROUTER_BASE_URL")); v != "" {
-			return strings.TrimRight(v, "/")
-		}
-
-		return openRouterBaseURL
-	}
-
-	if v := strings.TrimSpace(os.Getenv("NANO_GPT_BASE_URL")); v != "" {
-		return strings.TrimRight(v, "/")
-	}
-
-	return nanoGPTBaseURL
 }
 
 func nanoGPTBase() string {
@@ -75,18 +56,8 @@ func nanoGPTBase() string {
 	return nanoGPTBaseURL
 }
 
-func imageModelFor(provider string) string {
-	if providerOrDefault(provider) == providerOpenRouter {
-		return openRouterImageModel
-	}
-
-	return imageModel
-}
-
 func loadAPIKey(provider string) (string, error) {
-	if providerOrDefault(provider) == providerOpenRouter {
-		return loadKeyFromNames([]string{"OPENROUTER_API_KEY"}, "OPENROUTER_API_KEY")
-	}
+	_ = provider
 
 	return loadKeyFromNames([]string{"NANO_GPT_API_KEY", "NANOGPT_API_KEY"}, "NANO_GPT_API_KEY")
 }
